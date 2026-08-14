@@ -63,10 +63,40 @@ table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7pt}th{fo
 .festival-art svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hero>.shade{z-index:1;background:linear-gradient(90deg,rgba(0,0,0,.12),rgba(0,0,0,0) 62%,rgba(0,0,0,.12))}
 .doctorLabel{position:absolute;left:7mm;bottom:3.5mm;max-width:58mm;z-index:6;color:#fff;font-size:9pt;font-weight:800;line-height:1.1;text-shadow:0 2px 4px rgba(0,0,0,.75);white-space:normal}
+.loginScreen{display:flex;align-items:center;justify-content:center;height:100vh}
+.loginCard{width:100%;max-width:420px;padding:30px;margin:auto}
+.loginForm{display:flex;flex-direction:column;gap:15px;margin-top:20px}
+.loginError{color:#b42318;font-size:13px;font-weight:600;min-height:18px}
+.userHeader{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.userInfo{display:flex;align-items:center;gap:12px}
+.roleBadge{padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;color:#fff}
+.roleBadge.admin{background:#b42318}
+.roleBadge.vp{background:#1261a0}
+.roleBadge.manager{background:#b54708}
+.roleBadge.be{background:#17864b}
 </style>
 </head>
 <body>
-<div class="app">
+<div id="loginScreen" class="loginScreen">
+  <div class="card loginCard">
+    <h1>🗓️ Adonis Doctor Calendar Studio</h1>
+    <div class="sub">Sign in with your Employee ID</div>
+    <div class="loginForm">
+      <div><label>Employee ID<input id="loginEmpId" placeholder="e.g. ADLA95" autocomplete="off"></label></div>
+      <div><label>Password<input id="loginPassword" type="password" placeholder="Enter password"></label></div>
+      <button class="primary" id="loginBtn">🔐 Sign In</button>
+      <div id="loginError" class="loginError"></div>
+    </div>
+  </div>
+</div>
+<div id="mainApp" class="app" style="display:none">
+<div class="card noPrint userHeader" id="userHeader">
+  <div class="userInfo">
+    <span id="userNameDisplay" class="name"></span>
+    <span id="userRoleBadge" class="roleBadge"></span>
+  </div>
+  <button class="danger" id="logoutBtn">🚪 Logout</button>
+</div>
 <div class="card noPrint">
 <h1>Adonis Doctor Calendar Studio V29</h1>
 <div class="sub">V29: Sydney destination image fixed.</div>
@@ -105,6 +135,7 @@ table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7pt}th{fo
 <div id="calendar"></div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script type="module">
@@ -112,6 +143,140 @@ table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7pt}th{fo
 (function(){
 "use strict";
 var $=function(id){return document.getElementById(id);};
+
+var SUPA_URL = window.ADONIS_SUPABASE_CONFIG ? window.ADONIS_SUPABASE_CONFIG.url : '';
+var SUPA_KEY = window.ADONIS_SUPABASE_CONFIG ? window.ADONIS_SUPABASE_CONFIG.anonKey : '';
+var supabaseClient = null;
+if(window.supabase && SUPA_URL && SUPA_KEY) {
+  supabaseClient = window.supabase.createClient(SUPA_URL, SUPA_KEY);
+}
+
+var SESSION_KEY = 'adonis_calendar_session';
+var currentUser = null;
+var allEmployees = []; // cached for hierarchy lookup
+
+function saveSession(user) {
+  localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+}
+function loadSession() {
+  try { return JSON.parse(localStorage.getItem(SESSION_KEY)); } catch(e) { return null; }
+}
+function clearSession() {
+  localStorage.removeItem(SESSION_KEY);
+  currentUser = null;
+}
+
+async function doLogin(empId, password) {
+  if(!supabaseClient) { return {error: 'Database connection not available. Check supabase-config.js'}; }
+  var { data, error } = await supabaseClient
+    .from('employees')
+    .select('*')
+    .eq('emp_id', empId.toUpperCase().trim())
+    .eq('password', password.trim())
+    .eq('is_active', true)
+    .single();
+  if(error || !data) return { error: 'Invalid Employee ID or Password' };
+  return { user: data };
+}
+
+async function fetchAllEmployees() {
+  if(!supabaseClient) return [];
+  var { data } = await supabaseClient.from('employees').select('emp_id,name,designation,manager_emp_id,hq_name,state,region').eq('is_active', true);
+  return data || [];
+}
+
+function getTeamEmpIds(managerId, employees) {
+  var team = [];
+  var directReports = employees.filter(function(e) { return e.manager_emp_id === managerId; });
+  directReports.forEach(function(e) {
+    team.push(e.emp_id);
+    team = team.concat(getTeamEmpIds(e.emp_id, employees));
+  });
+  return team;
+}
+
+function getUserRole(user) {
+  if(user.designation === 'ADMIN') return 'admin';
+  if(user.designation === 'VP') return 'vp';
+  if(['ZSM','RSM','DYRSM','ASM'].indexOf(user.designation) >= 0) return 'manager';
+  return 'be';
+}
+function getRoleBadgeClass(role) {
+  return 'roleBadge ' + role;
+}
+function getRoleLabel(user) {
+  return user.designation + ' — ' + (user.hq_name || user.region || '');
+}
+
+function showLoginScreen() {
+  $('loginScreen').style.display = 'flex';
+  $('mainApp').style.display = 'none';
+}
+function showMainApp(user) {
+  currentUser = user;
+  $('loginScreen').style.display = 'none';
+  $('mainApp').style.display = 'block';
+  $('userNameDisplay').textContent = user.name;
+  var role = getUserRole(user);
+  $('userRoleBadge').textContent = getRoleLabel(user);
+  $('userRoleBadge').className = getRoleBadgeClass(role);
+  
+  // Auto-fill MR Name for BEs
+  if(role === 'be') {
+    $('mrName').value = user.name;
+    $('mrName').readOnly = true;
+    $('adminBtn').style.display = 'none';
+  } else {
+    $('mrName').readOnly = false;
+    $('adminBtn').style.display = 'inline-block';
+    // Change admin button label for VP
+    if(role === 'vp') $('adminBtn').textContent = '📊 All Calendars';
+    else if(role === 'manager') $('adminBtn').textContent = '📊 Team Calendars';
+  }
+}
+
+(async function initAuth() {
+  var session = loadSession();
+  if(session && session.emp_id) {
+    showMainApp(session);
+    allEmployees = await fetchAllEmployees();
+  } else {
+    showLoginScreen();
+  }
+})();
+
+$('loginBtn').addEventListener('click', async function() {
+  var empId = $('loginEmpId').value.trim();
+  var pw = $('loginPassword').value.trim();
+  $('loginError').textContent = '';
+  if(!empId || !pw) { $('loginError').textContent = 'Please enter Employee ID and Password'; return; }
+  $('loginBtn').disabled = true;
+  $('loginBtn').textContent = '⏳ Signing in...';
+  var result = await doLogin(empId, pw);
+  $('loginBtn').disabled = false;
+  $('loginBtn').textContent = '🔐 Sign In';
+  if(result.error) { $('loginError').textContent = result.error; return; }
+  saveSession(result.user);
+  showMainApp(result.user);
+  allEmployees = await fetchAllEmployees();
+});
+// Allow Enter key to submit login
+$('loginPassword').addEventListener('keydown', function(e) {
+  if(e.key === 'Enter') $('loginBtn').click();
+});
+$('loginEmpId').addEventListener('keydown', function(e) {
+  if(e.key === 'Enter') $('loginPassword').focus();
+});
+
+$('logoutBtn').addEventListener('click', function() {
+  if(confirm('Are you sure you want to logout?')) {
+    clearSession();
+    showLoginScreen();
+    // Reset MR name field
+    $('mrName').value = '';
+    $('mrName').readOnly = false;
+  }
+});
 var photoData="";
 var cutoutData="";
 var stream=null;
@@ -487,6 +652,16 @@ var LIB="adonis_calendar_v16";
 function records(){try{return JSON.parse(localStorage.getItem(LIB)||"[]");}catch(e){return [];}}
 function renderAdmin(){
  var a=records(),box=$("adminList");
+ if(currentUser) {
+   var role = getUserRole(currentUser);
+   if(role === 'be') {
+     a = a.filter(function(r) { return r.emp_id === currentUser.emp_id; });
+   } else if(role === 'manager') {
+     var teamIds = getTeamEmpIds(currentUser.emp_id, allEmployees);
+     teamIds.push(currentUser.emp_id);
+     a = a.filter(function(r) { return teamIds.indexOf(r.emp_id) >= 0; });
+   }
+ }
  if(!a.length){box.innerHTML="<div class='note'>No calendars saved yet.</div>";return;}
  box.innerHTML=a.map(function(r,i){return "<div class='adminRow'><div><b>"+esc(r.doctor)+"</b><div class='adminMeta'>"+esc(r.theme)+" • "+r.year+" • MR: "+esc(r.mr||"-")+" • "+esc(r.savedAt)+"</div></div><button class='secondary' data-open='"+i+"'>Open</button><button class='primary' data-print='"+i+"'>Print / PDF</button></div>";}).join("");
  box.querySelectorAll("[data-open]").forEach(function(b){b.addEventListener("click",function(){openRecord(Number(b.dataset.open));});});
@@ -494,7 +669,7 @@ function renderAdmin(){
 }
 function saveAdmin(){
  if(!$("calendar").children.length){setStatus("Generate the calendar first.");return;}
- var a=records();a.unshift({doctor:$("doctorName").value.trim()||"Doctor",speciality:$("speciality").value.trim(),mr:$("mrName").value.trim(),year:parseInt($("year").value,10)||2027,theme:$("theme").value==="tourist"?"World Tourist Places":"Indian Festivals",photo:photoData,cutout:cutoutData,savedAt:new Date().toLocaleString()});localStorage.setItem(LIB,JSON.stringify(a.slice(0,100)));setStatus("Calendar saved to Admin Dashboard.");
+ var a=records();a.unshift({emp_id:currentUser?currentUser.emp_id:'unknown',doctor:$("doctorName").value.trim()||"Doctor",speciality:$("speciality").value.trim(),mr:$("mrName").value.trim(),year:parseInt($("year").value,10)||2027,theme:$("theme").value==="tourist"?"World Tourist Places":"Indian Festivals",photo:photoData,cutout:cutoutData,savedAt:new Date().toLocaleString()});localStorage.setItem(LIB,JSON.stringify(a.slice(0,100)));setStatus("Calendar saved to Admin Dashboard.");
 }
 function openRecord(i){
  var r=records()[i];if(!r)return;$("doctorName").value=r.doctor;$("speciality").value=r.speciality||"";$("mrName").value=r.mr||"";$("year").value=r.year;$("theme").value=r.theme==="World Tourist Places"?"tourist":"festival";photoData=r.photo||"";cutoutData=r.cutout||"";generate();
