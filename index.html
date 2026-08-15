@@ -63,8 +63,8 @@ table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7pt}th{fo
 .festival-art svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hero>.shade{z-index:1;background:linear-gradient(90deg,rgba(0,0,0,.12),rgba(0,0,0,0) 62%,rgba(0,0,0,.12))}
 .doctorLabel{position:absolute;left:7mm;bottom:3.5mm;max-width:58mm;z-index:6;color:#fff;font-size:9pt;font-weight:800;line-height:1.1;text-shadow:0 2px 4px rgba(0,0,0,.75);white-space:normal}
-.loginScreen{display:flex;align-items:center;justify-content:center;height:100vh}
-.loginCard{width:100%;max-width:420px;padding:30px;margin:auto}
+.loginScreen{display:flex;align-items:center;justify-content:center;height:100vh;background:#eef1f5}
+.loginCard{width:100%;max-width:420px;padding:30px;margin:auto;background:#fff;border-radius:16px;box-shadow:0 8px 28px #0002}
 .loginForm{display:flex;flex-direction:column;gap:15px;margin-top:20px}
 .loginError{color:#b42318;font-size:13px;font-weight:600;min-height:18px}
 .userHeader{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
@@ -82,9 +82,9 @@ table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7pt}th{fo
     <h1>🗓️ Adonis Doctor Calendar Studio</h1>
     <div class="sub">Sign in with your Employee ID</div>
     <div class="loginForm">
-      <div><label>Employee ID<input id="loginEmpId" placeholder="e.g. ADLA95" autocomplete="off"></label></div>
-      <div><label>Password<input id="loginPassword" type="password" placeholder="Enter password"></label></div>
-      <button class="primary" id="loginBtn">🔐 Sign In</button>
+      <div><label>Employee ID<input id="loginEmpId" placeholder="Enter your Employee ID" autocomplete="off"></label></div>
+      <div><label>Password<input id="loginPassword" type="password" placeholder="Enter your password"></label></div>
+      <button class="primary" id="loginBtn" style="width:100%;margin-top:5px">🔐 Sign In</button>
       <div id="loginError" class="loginError"></div>
     </div>
   </div>
@@ -135,8 +135,6 @@ table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7pt}th{fo
 <div id="calendar"></div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script type="module">
 
@@ -144,16 +142,154 @@ table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7pt}th{fo
 "use strict";
 var $=function(id){return document.getElementById(id);};
 
-var SUPA_URL = window.ADONIS_SUPABASE_CONFIG ? window.ADONIS_SUPABASE_CONFIG.url : '';
-var SUPA_KEY = window.ADONIS_SUPABASE_CONFIG ? window.ADONIS_SUPABASE_CONFIG.anonKey : '';
-var supabaseClient = null;
-if(window.supabase && SUPA_URL && SUPA_KEY) {
-  supabaseClient = window.supabase.createClient(SUPA_URL, SUPA_KEY);
-}
+/* ===== LOCAL EMPLOYEE DATABASE (from employees.csv) ===== */
+var EMPLOYEE_DB = [
+{emp_id:"ADMIN01",name:"ADMIN USER",designation:"ADMIN",hq_code:"S0217",hq_name:"Mumbai",manager_emp_id:"",state:"All India",region:"All India"},
+{emp_id:"ADLA02",name:"MILIND SARWATE",designation:"VP",hq_code:"S0217",hq_name:"Mumbai",manager_emp_id:"ADLA01",state:"Mumbai",region:"All India"},
+{emp_id:"ADLA17",name:"SURAJIT MALLICK",designation:"ZSM",hq_code:"S0235",hq_name:"Kolkata",manager_emp_id:"ADLA02",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA95",name:"DIBYENDU TALUKDAR",designation:"BE",hq_code:"S0262",hq_name:"MALDA POOL",manager_emp_id:"ADLA17",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA96",name:"SURAJIT SINGHA",designation:"BE",hq_code:"S0262",hq_name:"MALDA POOL",manager_emp_id:"ADLA17",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA97",name:"DIPAK KUMAR SANTRA",designation:"BE",hq_code:"S0100",hq_name:"ISLAMPUR",manager_emp_id:"ADLA17",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA104",name:"UJJAWAL KUMAR DEY",designation:"BE",hq_code:"S0165",hq_name:"RAIGANJ",manager_emp_id:"ADLA17",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA18",name:"INDRAJIT BISWAS",designation:"RSM",hq_code:"S0264",hq_name:"HOWRAH",manager_emp_id:"ADLA17",state:"WB",region:"Howrah"},
+{emp_id:"ADLA108",name:"BIJOY KRISHNA MAJUMDER",designation:"BE",hq_code:"S0264",hq_name:"HOWRAH POOL",manager_emp_id:"ADLA18",state:"WB",region:"Howrah"},
+{emp_id:"ADLA110",name:"SOUTAM MONDAL",designation:"BE",hq_code:"S0264",hq_name:"HOWRAH POOL",manager_emp_id:"ADLA18",state:"WB",region:"Howrah"},
+{emp_id:"ADLA109",name:"SUKANTA SARKAR",designation:"BE",hq_code:"S0264",hq_name:"HOWRAH POOL",manager_emp_id:"ADLA18",state:"WB",region:"Howrah"},
+{emp_id:"ADLA113",name:"SHOVAN BHATTACHARYA",designation:"BE",hq_code:"S0279",hq_name:"CAS POOL",manager_emp_id:"ADLA18",state:"WB",region:"Howrah"},
+{emp_id:"ADLA111",name:"SUROJIT DAS",designation:"BE",hq_code:"S0279",hq_name:"CAS POOL",manager_emp_id:"ADLA18",state:"WB",region:"Howrah"},
+{emp_id:"ADLA112",name:"GOURANG HALDER",designation:"BE",hq_code:"S0011",hq_name:"ARAMBAGH",manager_emp_id:"ADLA18",state:"WB",region:"Howrah"},
+{emp_id:"ADLA19",name:"SUBHAJIT SAHA",designation:"ASM",hq_code:"S0025",hq_name:"KOLKATA",manager_emp_id:"ADWBRSM2",state:"WB",region:"Kolkata"},
+{emp_id:"ADLA114",name:"RAMPRASAD PAL",designation:"BE",hq_code:"S0025",hq_name:"BARASAT",manager_emp_id:"ADLA19",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA100",name:"TUKAI SINGHA",designation:"BE",hq_code:"S0087",hq_name:"HABRA",manager_emp_id:"ADWBRSM2",state:"WB",region:"Kolkata"},
+{emp_id:"ADLA117",name:"UJJAL ROY",designation:"BE",hq_code:"S0029",hq_name:"BASIRHAT",manager_emp_id:"ADLA19",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA140",name:"SAYAK BHATTACHARYA",designation:"BE",hq_code:"S0238",hq_name:"BERHAMPORE",manager_emp_id:"ADLA24",state:"WB",region:"Kolkata"},
+{emp_id:"ADLA142",name:"BIJOY KONER",designation:"BE",hq_code:"S0311",hq_name:"RAGHUNATHGANJ",manager_emp_id:"ADLA24",state:"WB",region:"Kolkata"},
+{emp_id:"ADLA105",name:"BAPPA CHAKRABORTY",designation:"BE",hq_code:"S0363",hq_name:"KOLKATA 1",manager_emp_id:"ADLA17",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA116",name:"SONAT KUMAR ADHYA",designation:"BE",hq_code:"S0365",hq_name:"KOLKATA 3",manager_emp_id:"ADLA19",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA106",name:"SUVROJIT KOLEY",designation:"BE",hq_code:"S0366",hq_name:"KOLKATA 4",manager_emp_id:"ADLA19",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA102",name:"KALLOL SARKAR",designation:"BE",hq_code:"S0367",hq_name:"KOLKATA 5",manager_emp_id:"ADLA17",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA103",name:"SUSHOVON DAS",designation:"BE",hq_code:"S0368",hq_name:"KOLKATA 6",manager_emp_id:"ADLA20",state:"WB",region:"Kolkata"},
+{emp_id:"ADLA121",name:"TUHIN SUBHRA HALDER",designation:"BE",hq_code:"S0296",hq_name:"DIAMOND HARBOUR",manager_emp_id:"ADLA20",state:"WB",region:"Kolkata"},
+{emp_id:"ADLA118",name:"ABHIJIT GHOSH",designation:"BE",hq_code:"S0231",hq_name:"BARUIPUR",manager_emp_id:"ADLA20",state:"WB",region:"Kolkata"},
+{emp_id:"ADLA120",name:"SUJAN MONDAL",designation:"BE",hq_code:"S0278",hq_name:"AMTALA",manager_emp_id:"ADLA20",state:"WB",region:"Kolkata"},
+{emp_id:"ADLA119",name:"UJJWAL BAG",designation:"BE",hq_code:"S0278",hq_name:"AMTALA",manager_emp_id:"ADLA20",state:"WB",region:"Kolkata"},
+{emp_id:"ADLA99",name:"SNEHASHIS DAS",designation:"BE",hq_code:"S0196",hq_name:"TAMLUK",manager_emp_id:"ADLA17",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA98",name:"CHIRAJIT MAZUMDER",designation:"BE",hq_code:"S0122",hq_name:"KHARAGPUR",manager_emp_id:"ADLA17",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA22",name:"SANTANU CHOWDHURY",designation:"ASM",hq_code:"S0145",hq_name:"MIDNAPORE",manager_emp_id:"ADLA17",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA130",name:"SAGAR MONDAL",designation:"BE",hq_code:"S0075",hq_name:"EGRA",manager_emp_id:"ADLA22",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA131",name:"SAILEN MUKHERJEE",designation:"BE",hq_code:"S0342",hq_name:"GHATAL",manager_emp_id:"ADLA22",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA132",name:"PRABHAT GHOSH",designation:"BE",hq_code:"S0013",hq_name:"ASANSOL",manager_emp_id:"ADWBASM1",state:"WB",region:"WB-Direct"},
+{emp_id:"ADMHBE5",name:"SANTANU MUDI",designation:"BE",hq_code:"S0074",hq_name:"DURGAPUR",manager_emp_id:"ADWBASM1",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA134",name:"AMAR BAURI",designation:"BE",hq_code:"S0024",hq_name:"BANKURA",manager_emp_id:"ADWBASM1",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA126",name:"RATHINDRA NATH KOLEY",designation:"BE",hq_code:"S0236",hq_name:"BURDWAN POOL",manager_emp_id:"ADLA17",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA127",name:"RUPAM MALIK",designation:"BE",hq_code:"S0236",hq_name:"BURDWAN POOL",manager_emp_id:"ADLA17",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA125",name:"SUDIPTA GHOSH",designation:"BE",hq_code:"S0236",hq_name:"BURDWAN POOL",manager_emp_id:"ADLA17",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA128",name:"ABHIJIT SAHA",designation:"BE",hq_code:"S0173",hq_name:"RAMPURHAT",manager_emp_id:"ADLA24",state:"WB",region:"Kolkata"},
+{emp_id:"ADLA123",name:"GIRISH MONDAL",designation:"BE",hq_code:"S0376",hq_name:"SUIRI",manager_emp_id:"ADLA17",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA139",name:"PANKAJ PODDAR",designation:"BE",hq_code:"S0021",hq_name:"BALURGHAT",manager_emp_id:"ADLA17",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA03",name:"PRIYA RANJAN DAS",designation:"RSM",hq_code:"S0241",hq_name:"GUWAHATI",manager_emp_id:"ADLA02",state:"NE",region:"Guwahati"},
+{emp_id:"ADLA33",name:"MINMAY SARKAR",designation:"BE",hq_code:"S0241",hq_name:"GUWAHATI POOL",manager_emp_id:"ADLA03",state:"NE",region:"Guwahati"},
+{emp_id:"ADLA36",name:"BIKI SARKAR",designation:"BE",hq_code:"S0042",hq_name:"BONGAIGAON",manager_emp_id:"ADLA03",state:"NE",region:"Guwahati"},
+{emp_id:"ADLA38",name:"MOIDUL ISLAM",designation:"BE",hq_code:"S0068",hq_name:"DHUBRI",manager_emp_id:"ADLA03",state:"NE",region:"Guwahati"},
+{emp_id:"ADLA35",name:"SUSHANTA DEY",designation:"BE",hq_code:"S0186",hq_name:"SHILLONG",manager_emp_id:"ADLA03",state:"NE",region:"Guwahati"},
+{emp_id:"ADLA05",name:"KESHOB NEWAR",designation:"DYRSM",hq_code:"S0070",hq_name:"DIBRUGARH",manager_emp_id:"ADLA03",state:"NE",region:"Dibrugarh"},
+{emp_id:"ADLA42",name:"AJOY GIRI",designation:"BE",hq_code:"S0188",hq_name:"SIBSAGAR",manager_emp_id:"ADLA05",state:"NE",region:"Dibrugarh"},
+{emp_id:"ADLA43",name:"NAYAN MONI DAS",designation:"BE",hq_code:"S0203",hq_name:"TINSUKIA",manager_emp_id:"ADLA05",state:"NE",region:"Dibrugarh"},
+{emp_id:"ADLA40",name:"KARUNA HAZARIKA",designation:"BE",hq_code:"S0110",hq_name:"JORHAT",manager_emp_id:"ADLA03",state:"NE",region:"Guwahati"},
+{emp_id:"ADLA46",name:"SAMBHU PRADHAN",designation:"BE",hq_code:"S0154",hq_name:"NORTH LAKHIMPUR",manager_emp_id:"ADLA05",state:"NE",region:"Dibrugarh"},
+{emp_id:"ADLA47",name:"GANESH GHIMIRE",designation:"BE",hq_code:"S0190",hq_name:"SILAPATHAR",manager_emp_id:"ADLA05",state:"NE",region:"Dibrugarh"},
+{emp_id:"ADLA45",name:"DIPAK CHETRY",designation:"BE",hq_code:"S0155",hq_name:"NAGAON",manager_emp_id:"ADLA05",state:"NE",region:"Dibrugarh"},
+{emp_id:"ADLA44",name:"LOCHAN KOIRALA",designation:"BE",hq_code:"S0223",hq_name:"TEZPUR",manager_emp_id:"ADLA05",state:"NE",region:"Dibrugarh"},
+{emp_id:"ADLA08",name:"RAJESH DATTA",designation:"ASM",hq_code:"S0335",hq_name:"AGARTALA",manager_emp_id:"ADLA06",state:"NE",region:"Silchar"},
+{emp_id:"ADLA52",name:"SUBIMAL DEB",designation:"BE",hq_code:"S0335",hq_name:"AGARTALA POOL",manager_emp_id:"ADLA08",state:"NE",region:"Silchar"},
+{emp_id:"ADLA54",name:"CHIRANJIT SINHA",designation:"BE",hq_code:"S0064",hq_name:"DHARMANAGAR",manager_emp_id:"ADLA08",state:"NE",region:"Silchar"},
+{emp_id:"ADLA55",name:"KSHETRIMAYUM ROHIT SINGH",designation:"BE",hq_code:"S0098",hq_name:"IMPHAL",manager_emp_id:"ADLA08",state:"NE",region:"Silchar"},
+{emp_id:"ADLA06",name:"ANUP KUMAR PAUL",designation:"RSM",hq_code:"S0242",hq_name:"SILCHAR",manager_emp_id:"ADLA02",state:"NE",region:"Silchar"},
+{emp_id:"ADLA48",name:"BIVASH DAS",designation:"BE",hq_code:"S0242",hq_name:"SILCHAR",manager_emp_id:"ADLA06",state:"NE",region:"Silchar"},
+{emp_id:"ADLA51",name:"KARUNAMOY CHAKRABORTY",designation:"BE",hq_code:"S0242",hq_name:"SILCHAR",manager_emp_id:"ADLA06",state:"NE",region:"Silchar"},
+{emp_id:"ADLA49",name:"NARAYAN ACHARJEE",designation:"BE",hq_code:"S0242",hq_name:"SILCHAR",manager_emp_id:"ADLA06",state:"NE",region:"Silchar"},
+{emp_id:"ADLA50",name:"VANLALNUNPUIA",designation:"BE",hq_code:"S0002",hq_name:"AIZWAL",manager_emp_id:"ADLA06",state:"NE",region:"Silchar"},
+{emp_id:"ADLA13",name:"PRITISH KUMAR GARG",designation:"ASM",hq_code:"S0270",hq_name:"PATNA",manager_emp_id:"ADLA12",state:"Bihar",region:"Patna"},
+{emp_id:"ADLA73",name:"DEO PRAKASH  GUPTA",designation:"BE",hq_code:"S0270",hq_name:"PATNA",manager_emp_id:"ADLA13",state:"Bihar",region:"Patna"},
+{emp_id:"ADLA81",name:"ABHIRAM KUMAR",designation:"BE",hq_code:"S0037",hq_name:"BIHARSHARIF",manager_emp_id:"ADLA13",state:"Bihar",region:"Patna"},
+{emp_id:"ADLA14",name:"RAJIV RANJAN",designation:"ASM",hq_code:"S0288",hq_name:"GAYA",manager_emp_id:"ADLA12",state:"Bihar",region:"Patna"},
+{emp_id:"ADLA77",name:"KARAN RAJ",designation:"BE",hq_code:"S0288",hq_name:"GAYA",manager_emp_id:"ADLA14",state:"Bihar",region:"Patna"},
+{emp_id:"ADBRBE4",name:"DEVKI NANDAN",designation:"BE",hq_code:"S0294",hq_name:"NAWADA",manager_emp_id:"ADLA14",state:"Bihar",region:"Patna"},
+{emp_id:"ADLA80",name:"NIRBHAY KUMAR",designation:"BE",hq_code:"S0359",hq_name:"AURANGABAD",manager_emp_id:"ADLA14",state:"Bihar",region:"Patna"},
+{emp_id:"ADLA15",name:"DHANANJAY KUMAR KASHYAP",designation:"ASM",hq_code:"S0227",hq_name:"SAMASTIPUR",manager_emp_id:"ADLA12",state:"Bihar",region:"Patna"},
+{emp_id:"ADLA82",name:"MANISH KUMAR",designation:"BE",hq_code:"S0227",hq_name:"LAHERIASARAI",manager_emp_id:"ADLA15",state:"Bihar",region:"Patna"},
+{emp_id:"ADLA84",name:"JITENDRA KUMAR MISHRA",designation:"BE",hq_code:"S0321",hq_name:"SITAMARHI",manager_emp_id:"ADLA15",state:"Bihar",region:"Patna"},
+{emp_id:"ADLA86",name:"DEEPAK KUMAR",designation:"BE",hq_code:"S0182",hq_name:"SAMASTIPUR",manager_emp_id:"ADLA15",state:"Bihar",region:"Patna"},
+{emp_id:"ADLA83",name:"SANJIV KUMAR",designation:"BE",hq_code:"S0350",hq_name:"MADHUBANI",manager_emp_id:"ADLA15",state:"Bihar",region:"Patna"},
+{emp_id:"ADLA12",name:"NIRAJ KUMAR",designation:"RSM",hq_code:"S0334",hq_name:"PATNA",manager_emp_id:"ADLA02",state:"Bihar",region:"Patna"},
+{emp_id:"ADLA71",name:"PRAVIN KUMAR",designation:"BE",hq_code:"S0334",hq_name:"MUZAFFARPUR",manager_emp_id:"ADLA12",state:"Bihar",region:"Patna"},
+{emp_id:"ADLA74",name:"DEEPANSHU KUMAR",designation:"BE",hq_code:"S0092",hq_name:"HAJIPUR",manager_emp_id:"ADLA13",state:"Bihar",region:"Patna"},
+{emp_id:"ADLA70",name:"AMIT KUMAR MISHRA",designation:"BE",hq_code:"S0012",hq_name:"ARRAH",manager_emp_id:"ADLA02",state:"Bihar",region:"Patna"},
+{emp_id:"ADBRBE5",name:"RAVI RANJAN PAWAR",designation:"BE",hq_code:"S0381",hq_name:"DEHRI-ON-SONE",manager_emp_id:"ADLA14",state:"Bihar",region:"Patna"},
+{emp_id:"ADLA10",name:"KUMAR SURAJ",designation:"ASM",hq_code:"S0287",hq_name:"DEOGHAR",manager_emp_id:"ADLA09",state:"Jharkhand",region:"Ranchi"},
+{emp_id:"ADLA64",name:"ZAYED KHAN",designation:"BE",hq_code:"S0287",hq_name:"DHANBAD",manager_emp_id:"ADLA10",state:"Jharkhand",region:"Ranchi"},
+{emp_id:"ADLA09",name:"GAUTAM KUMAR SINGH",designation:"RSM",hq_code:"S0286",hq_name:"RANCHI",manager_emp_id:"ADLA02",state:"Jharkhand",region:"Ranchi"},
+{emp_id:"ADLA69",name:"BHOLA KUMAR MAHATO",designation:"BE",hq_code:"S0318",hq_name:"BOKARO",manager_emp_id:"ADLA09",state:"Jharkhand",region:"Ranchi"},
+{emp_id:"ADLA63",name:"NITISH KUMAR",designation:"BE",hq_code:"S0313",hq_name:"TELAIYA",manager_emp_id:"ADLA09",state:"Jharkhand",region:"Ranchi"},
+{emp_id:"ADLA56",name:"BHAWESH B PARKHI",designation:"BE",hq_code:"S0174",hq_name:"RANCHI",manager_emp_id:"ADLA09",state:"Jharkhand",region:"Ranchi"},
+{emp_id:"ADLA59",name:"MUKESH KUMAR.TIWARY",designation:"BE",hq_code:"S0305",hq_name:"DALTONGANJ",manager_emp_id:"ADLA09",state:"Jharkhand",region:"Ranchi"},
+{emp_id:"ADLA61",name:"DEEPAK KUMAR MAHTO",designation:"BE",hq_code:"S0172",hq_name:"RAMGARH",manager_emp_id:"ADLA09",state:"Jharkhand",region:"Ranchi"},
+{emp_id:"ADLA62",name:"KUMAR RAJEEV RANJAN",designation:"BE",hq_code:"S0105",hq_name:"JAMSHEDPUR",manager_emp_id:"ADLA09",state:"Jharkhand",region:"Ranchi"},
+{emp_id:"ADLA65",name:"VIJAY KUMAR MISHRA",designation:"BE",hq_code:"S0062",hq_name:"DEOGHAR",manager_emp_id:"ADLA10",state:"Jharkhand",region:"Ranchi"},
+{emp_id:"ADJHBE2",name:"VIKRAM RAJAK",designation:"BE",hq_code:"S0332",hq_name:"GODDA",manager_emp_id:"ADLA10",state:"Jharkhand",region:"Ranchi"},
+{emp_id:"ADLA58",name:"PAPPU KUMAR BHAGAT",designation:"BE",hq_code:"S0320",hq_name:"BARHARWA",manager_emp_id:"ADLA09",state:"Jharkhand",region:"Ranchi"},
+{emp_id:"ADLA67",name:"MD FIROZ ALAM",designation:"BE",hq_code:"S0317",hq_name:"SAHIBGANJ",manager_emp_id:"ADLA09",state:"Jharkhand",region:"Ranchi"},
+{emp_id:"ADLA68",name:"BASANT KUMAR",designation:"BE",hq_code:"S0304",hq_name:"GIRIDIH",manager_emp_id:"ADLA10",state:"Jharkhand",region:"Ranchi"},
+{emp_id:"ADLA16",name:"AMITAV MOHANTI",designation:"RSM",hq_code:"S0265",hq_name:"CUTTACK",manager_emp_id:"ADLA02",state:"Orissa",region:"BBSR"},
+{emp_id:"ADLA88",name:"DEEPAK PADHAN S",designation:"BE",hq_code:"S0032",hq_name:"BERHAMPUR",manager_emp_id:"ADLA16",state:"Orissa",region:"BBSR"},
+{emp_id:"ADLA89",name:"PRASANTA KHUNTIA",designation:"BE",hq_code:"S0057",hq_name:"CUTTACK",manager_emp_id:"ADLA16",state:"Orissa",region:"BBSR"},
+{emp_id:"ADORASM1",name:"MANAS KUMAR MISHRA",designation:"ASM",hq_code:"S0017",hq_name:"BALASORE",manager_emp_id:"ADLA16",state:"Orissa",region:"BBSR"},
+{emp_id:"ADORBE6",name:"SK SARTAZ",designation:"BE",hq_code:"S0017",hq_name:"BALASORE",manager_emp_id:"ADORASM1",state:"Orissa",region:"BBSR"},
+{emp_id:"ADLA93",name:"SUBHAM KUMAR MOHAKUD",designation:"BE",hq_code:"S0027",hq_name:"BARIPADA",manager_emp_id:"ADORASM1",state:"Orissa",region:"BBSR"},
+{emp_id:"ADLA91",name:"PATITAPABAN MISHRA",designation:"BE",hq_code:"S0103",hq_name:"JAJPUR",manager_emp_id:"ADORASM1",state:"Orissa",region:"BBSR"},
+{emp_id:"ADORBE4",name:"MIRZA EZAZUDDIN BAIG",designation:"BE",hq_code:"S0244",hq_name:"KENDRAPADA",manager_emp_id:"ADLA16",state:"Orissa",region:"BBSR"},
+{emp_id:"ADLA144",name:"LOKMANI SHARMA",designation:"BE",hq_code:"S0035",hq_name:"BHARATPUR",manager_emp_id:"ADLA02",state:"Rajasthan",region:"Jaipur"},
+{emp_id:"ADLA145",name:"RAMESH CHANDRA KHINCHI",designation:"BE",hq_code:"S0128",hq_name:"KOTA",manager_emp_id:"ADLA02",state:"Rajasthan",region:"Jaipur"},
+{emp_id:"ADLA146",name:"DINESH CHAND GUPTA",designation:"BE",hq_code:"S0078",hq_name:"GANGAPURCITY",manager_emp_id:"ADLA02",state:"Rajasthan",region:"Jaipur"},
+{emp_id:"ADLA149",name:"AJAY SINGH KUSHWAH",designation:"BE",hq_code:"S0086",hq_name:"GWALIOR",manager_emp_id:"ADLA02",state:"MP",region:"Indore"},
+{emp_id:"ADLA26",name:"VINIT WANKHEDE",designation:"ASM",hq_code:"S0099",hq_name:"INDORE",manager_emp_id:"ADLA02",state:"MP",region:"Indore"},
+{emp_id:"ADLA151",name:"JITENDRA GOYLIT",designation:"BE",hq_code:"S0099",hq_name:"INDORE",manager_emp_id:"ADLA26",state:"MP",region:"Indore"},
+{emp_id:"ADLA153",name:"VIRENDRA SHARMA",designation:"BE",hq_code:"S0208",hq_name:"UJJAIN",manager_emp_id:"ADLA26",state:"MP",region:"Indore"},
+{emp_id:"ADLA154",name:"PUSHYAMITRA SHARMA",designation:"BE",hq_code:"S0259",hq_name:"KHARGONE",manager_emp_id:"ADLA26",state:"MP",region:"Indore"},
+{emp_id:"ADMPBE1",name:"KAPIL BHANDARI",designation:"BE",hq_code:"S0372",hq_name:"DEWAS",manager_emp_id:"ADLA26",state:"MP",region:"Indore"},
+{emp_id:"ADLA28",name:"SAURABH PANDEY",designation:"ASM",hq_code:"S0167",hq_name:"RAIPUR",manager_emp_id:"ADLA02",state:"CG",region:"Raipur"},
+{emp_id:"ADLA157",name:"YOGENDRA KUMAR",designation:"BE",hq_code:"S0167",hq_name:"RAIPUR",manager_emp_id:"ADLA28",state:"CG",region:"Raipur"},
+{emp_id:"ADLA158",name:"AJAY DEWANGAN",designation:"BE",hq_code:"S0170",hq_name:"RAJNANDGAON",manager_emp_id:"ADLA28",state:"CG",region:"Raipur"},
+{emp_id:"ADLA159",name:"SANJAY KUMAR SAHU",designation:"BE",hq_code:"S0375",hq_name:"KAWARDHA",manager_emp_id:"ADLA28",state:"CG",region:"Raipur"},
+{emp_id:"ADCGBE4",name:"NOOTAN SAHU",designation:"BE",hq_code:"S0073",hq_name:"DURG",manager_emp_id:"ADLA28",state:"CG",region:"Raipur"},
+{emp_id:"ADLA163",name:"BABLU KUMAR",designation:"BE",hq_code:"S0039",hq_name:"BILASPUR",manager_emp_id:"ADLA28",state:"CG",region:"Raipur"},
+{emp_id:"ADLA164",name:"RAJESH KUMAR JAISWAL",designation:"BE",hq_code:"S0374",hq_name:"MANENDRGADH",manager_emp_id:"ADLA28",state:"CG",region:"Raipur"},
+{emp_id:"ADKAASM1",name:"GANESH M.S",designation:"ASM",hq_code:"S0269",hq_name:"BANGALORE",manager_emp_id:"ADLA02",state:"KNT",region:"BANGALORE"},
+{emp_id:"ADKABE2",name:"BALARAJ V",designation:"BE",hq_code:"S0269",hq_name:"BANGALORE POOL",manager_emp_id:"ADKAASM1",state:"KNT",region:"BANGALORE"},
+{emp_id:"ADKABE1",name:"SACHIN M",designation:"BE",hq_code:"S0269",hq_name:"BANGALORE POOL",manager_emp_id:"ADKAASM1",state:"KNT",region:"BANGALORE"},
+{emp_id:"ADKABE3",name:"RANGNATH D",designation:"BE",hq_code:"S0187",hq_name:"SHIMOGA",manager_emp_id:"ADKAASM1",state:"KNT",region:"BANGALORE"},
+{emp_id:"ADKABE5",name:"SANDEEP P",designation:"BE",hq_code:"S0148",hq_name:"MYSORE",manager_emp_id:"ADKAASM1",state:"KNT",region:"BANGALORE"},
+{emp_id:"ADWBRSM2",name:"KAUSTAV BHATTACHARYA",designation:"RSM",hq_code:"S0235",hq_name:"KOLKATA",manager_emp_id:"ADLA17",state:"WB",region:"Kolkata"},
+{emp_id:"ADWBASM1",name:"AVISHEK RAKSHIT",designation:"ASM",hq_code:"S0013",hq_name:"ASANSOL",manager_emp_id:"ADLA17",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA24",name:"SANKU BHATTACHARYYA",designation:"ASM",hq_code:"S0131",hq_name:"BERHAMPUR",manager_emp_id:"ADWBRSM2",state:"WB",region:"Kolkata"},
+{emp_id:"ADLA41",name:"SUJIT TASA",designation:"BE",hq_code:"S0070",hq_name:"DIBRUGARH",manager_emp_id:"ADLA05",state:"NE",region:"Dibrugarh"},
+{emp_id:"ADLA53",name:"TANMOY SAHA",designation:"BE",hq_code:"S0335",hq_name:"AGARTALA POOL",manager_emp_id:"ADLA08",state:"NE",region:"Silchar"},
+{emp_id:"ADLA72",name:"AMAN AKASH",designation:"BE",hq_code:"S0270",hq_name:"PATNA",manager_emp_id:"ADLA13",state:"Bihar",region:"Patna"},
+{emp_id:"ADORBE2",name:"K KUMAR RAO",designation:"BE",hq_code:"S0382",hq_name:"PURI",manager_emp_id:"ADLA16",state:"Orissa",region:"BBSR"},
+{emp_id:"ADORBE3",name:"MANAS RANJAN MISHRA",designation:"BE",hq_code:"S0066",hq_name:"DHENKANAL",manager_emp_id:"ADLA16",state:"Orissa",region:"BBSR"},
+{emp_id:"ADORBE5",name:"NISHI KANTA SAHOO",designation:"BE",hq_code:"S0319",hq_name:"KEONJHAR",manager_emp_id:"ADORASM1",state:"Orissa",region:"BBSR"},
+{emp_id:"ADLA129",name:"SIDDHARTHA ADHYA",designation:"BE",hq_code:"S0145",hq_name:"MIDNAPORE",manager_emp_id:"ADLA22",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA143",name:"PIYUS SINGHA",designation:"BE",hq_code:"S0131",hq_name:"KRISHNANAGAR",manager_emp_id:"ADLA24",state:"WB",region:"Kolkata"},
+{emp_id:"ADWBBE1",name:"SOURAV PAL",designation:"BE",hq_code:"S0163",hq_name:"PURULIA",manager_emp_id:"ADWBASM1",state:"WB",region:"WB-Direct"},
+{emp_id:"ADLA101",name:"Hithesh K. R.",designation:"BE",hq_code:"S0142",hq_name:"MANGALORE",manager_emp_id:"ADKAASM1",state:"KNT",region:"BANGALORE"},
+{emp_id:"ADLA20",name:"SOUGATA MUKHERJEE",designation:"ASM",hq_code:"S0231",hq_name:"BARUIPUR",manager_emp_id:"ADWBRSM2",state:"WB",region:"Kolkata"},
+{emp_id:"ADLA85",name:"RAMESH KUMAR TIWARI",designation:"BE",hq_code:"S0377",hq_name:"MOTIHARI",manager_emp_id:"ADLA15",state:"Bihar",region:"Patna"},
+{emp_id:"ADLA94",name:"SAROJ KANT NAYAK",designation:"BE",hq_code:"S0033",hq_name:"BHADRAK",manager_emp_id:"ADORASM1",state:"Orissa",region:"BBSR"}
+];
 
 var SESSION_KEY = 'adonis_calendar_session';
 var currentUser = null;
-var allEmployees = []; // cached for hierarchy lookup
+var allEmployees = EMPLOYEE_DB; // use local data directly
 
 function saveSession(user) {
   localStorage.setItem(SESSION_KEY, JSON.stringify(user));
@@ -166,23 +302,23 @@ function clearSession() {
   currentUser = null;
 }
 
-async function doLogin(empId, password) {
-  if(!supabaseClient) { return {error: 'Database connection not available. Check supabase-config.js'}; }
-  var { data, error } = await supabaseClient
-    .from('employees')
-    .select('*')
-    .eq('emp_id', empId.toUpperCase().trim())
-    .eq('password', password.trim())
-    .eq('is_active', true)
-    .single();
-  if(error || !data) return { error: 'Invalid Employee ID or Password' };
-  return { user: data };
+/* Login: emp_id is both username and password (case-insensitive) */
+function doLogin(empId, password) {
+  var id = empId.toUpperCase().trim();
+  var pw = password.trim();
+  var user = EMPLOYEE_DB.find(function(e) {
+    return e.emp_id.toUpperCase() === id;
+  });
+  if(!user) return { error: 'Invalid Employee ID. No such employee found.' };
+  /* Password = emp_id (case-insensitive) */
+  if(user.emp_id.toUpperCase() !== pw.toUpperCase()) {
+    return { error: 'Invalid Password. Use your Employee ID as password.' };
+  }
+  return { user: user };
 }
 
-async function fetchAllEmployees() {
-  if(!supabaseClient) return [];
-  var { data } = await supabaseClient.from('employees').select('emp_id,name,designation,manager_emp_id,hq_name,state,region').eq('is_active', true);
-  return data || [];
+function fetchAllEmployees() {
+  return EMPLOYEE_DB;
 }
 
 function getTeamEmpIds(managerId, employees) {
@@ -235,30 +371,31 @@ function showMainApp(user) {
   }
 }
 
-(async function initAuth() {
+(function initAuth() {
   var session = loadSession();
   if(session && session.emp_id) {
     showMainApp(session);
-    allEmployees = await fetchAllEmployees();
+    allEmployees = fetchAllEmployees();
   } else {
     showLoginScreen();
   }
 })();
 
-$('loginBtn').addEventListener('click', async function() {
+$('loginBtn').addEventListener('click', function(e) {
+  e.preventDefault();
   var empId = $('loginEmpId').value.trim();
   var pw = $('loginPassword').value.trim();
   $('loginError').textContent = '';
   if(!empId || !pw) { $('loginError').textContent = 'Please enter Employee ID and Password'; return; }
   $('loginBtn').disabled = true;
   $('loginBtn').textContent = '⏳ Signing in...';
-  var result = await doLogin(empId, pw);
+  var result = doLogin(empId, pw);
   $('loginBtn').disabled = false;
   $('loginBtn').textContent = '🔐 Sign In';
   if(result.error) { $('loginError').textContent = result.error; return; }
   saveSession(result.user);
   showMainApp(result.user);
-  allEmployees = await fetchAllEmployees();
+  allEmployees = fetchAllEmployees();
 });
 // Allow Enter key to submit login
 $('loginPassword').addEventListener('keydown', function(e) {
